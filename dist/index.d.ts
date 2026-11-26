@@ -1,8 +1,23 @@
 import { EventEmitter } from 'node:events';
 import { BrowserWindow, Rectangle, BrowserWindowConstructorOptions, WebPreferences } from 'electron';
+import { type TrackerEvent } from './wayland/tracker';
 export { layerShellUsable, probeWaylandHost, type HostFeatures, type WaylandOutput } from './wayland/host';
 export { adoptLayerWindow, getLayerWindow, getLayerPointer, releaseLayerKeyboards, type LayerWindow, type LayerWindowOptions } from './wayland/layer-window';
 export { setLayerShortcutHandler } from './wayland/layer-window';
+export { FocusArbiter, type TrackerEvent } from './wayland/tracker';
+/** Follows the target window once attached. */
+interface TargetTracker {
+    setTitles(titles: string[]): void;
+    clear(): void;
+    /** Returns keyboard focus to the target. */
+    focusTarget(): void;
+    stop(): void;
+}
+/** Follows the target for the layer-shell backend. */
+export type LayerTracker = TargetTracker;
+/** Builds an app's own layer-shell tracker, for example one that reads exact
+ *  geometry from a compositor IPC. It reports through `emit`. */
+export type LayerTrackerFactory = (titles: string[], emit: (event: TrackerEvent) => void) => LayerTracker;
 export interface AttachEvent {
     hasAccess: boolean | undefined;
     isFullscreen: boolean | undefined;
@@ -52,6 +67,7 @@ declare class OverlayControllerGlobal {
     private attachOptions;
     private tracker;
     private layerShell;
+    private createLayerTracker;
     private x11Arbiter;
     readonly events: EventEmitter<[never]>;
     constructor();
@@ -68,8 +84,9 @@ declare class OverlayControllerGlobal {
      * `--ozone-platform=wayland`; call before `attachByTitle`. Overlay windows
      * must be created with `LAYER_SHELL_WEB_PREFERENCES`. Returns false when the
      * compositor lacks layer-shell v4 or the host is not installed.
+     * `createTracker` replaces the built-in target tracking.
      */
-    useLayerShell(): boolean;
+    useLayerShell(createTracker?: LayerTrackerFactory): boolean;
     get isLayerShell(): boolean;
     /**
      * Create a dummy window to calculate the title bar height on Mac. We use

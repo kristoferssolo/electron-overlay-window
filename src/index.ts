@@ -18,6 +18,7 @@ export {
   type LayerWindowOptions
 } from './wayland/layer-window'
 export { setLayerShortcutHandler } from './wayland/layer-window'
+export { FocusArbiter, type TrackerEvent } from './wayland/tracker'
 
 interface AddonExports {
   start(
@@ -50,6 +51,13 @@ const addonTracker: TargetTracker = {
   focusTarget: () => lib.focusTarget(),
   stop: () => lib.stopHook()
 }
+
+/** Follows the target for the layer-shell backend. */
+export type LayerTracker = TargetTracker
+
+/** Builds an app's own layer-shell tracker, for example one that reads exact
+ *  geometry from a compositor IPC. It reports through `emit`. */
+export type LayerTrackerFactory = (titles: string[], emit: (event: TrackerEvent) => void) => LayerTracker
 
 enum EventType {
   EVENT_ATTACH = 1,
@@ -147,6 +155,7 @@ class OverlayControllerGlobal {
   private attachOptions: AttachOptions = {}
   private tracker: TargetTracker = addonTracker
   private layerShell = false
+  private createLayerTracker: LayerTrackerFactory | undefined
   private x11Arbiter: FocusArbiter | null = null
 
   readonly events = new EventEmitter()
@@ -330,11 +339,13 @@ class OverlayControllerGlobal {
    * `--ozone-platform=wayland`; call before `attachByTitle`. Overlay windows
    * must be created with `LAYER_SHELL_WEB_PREFERENCES`. Returns false when the
    * compositor lacks layer-shell v4 or the host is not installed.
+   * `createTracker` replaces the built-in target tracking.
    */
-  useLayerShell (): boolean {
+  useLayerShell (createTracker?: LayerTrackerFactory): boolean {
     if (this.isInitialized) throw new Error('Call useLayerShell before attaching.')
     if (!isLinux || !layerShellUsable(probeWaylandHost())) return false
     this.layerShell = WaylandHost.start() !== null
+    this.createLayerTracker = createTracker
     return this.layerShell
   }
 
@@ -472,6 +483,7 @@ class OverlayControllerGlobal {
       return null
     }
     const emit = (event: TrackerEvent) => this.emitTrackerEvent(event)
+    if (this.createLayerTracker) return this.createLayerTracker(titles, emit)
     if (host.features.foreignToplevel) return new ToplevelTracker(host, titles, emit)
     // KWin and others without foreign-toplevel management: follow an
     // XWayland target through the X11 backend in tracking-only mode.
