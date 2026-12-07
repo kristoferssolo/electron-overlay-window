@@ -1,5 +1,7 @@
 # electron-overlay-window
 
+> This fork's `master` carries upstream's open Wayland pull requests. See [FORK.md](FORK.md).
+
 [![](https://img.shields.io/npm/v/electron-overlay-window/latest?color=CC3534&label=electron-overlay-window&logo=npm&labelColor=212121)](https://www.npmjs.com/package/electron-overlay-window)
 
 Library for creating overlay windows, intended to complement Electron.
