@@ -18,6 +18,12 @@ Each PR is merged with `--no-ff`, so `git log --first-parent master` shows one
 merge per PR. The PR branches themselves are never rewritten here. `dist/` is
 tracked compiled output and is regenerated with `npx tsc` after every merge.
 
+#14 and #15 were merged at `4817976` and `1c5bbba`. Upstream review later split
+them into a six-branch stack (`feat/wayland-layer-shell-overlays` through
+`feat/wayland-screen-capture`) whose end state has the same `src/` as
+`1c5bbba`. Do not merge those branches here one by one: the early ones are
+subsets of what `master` already has and conflict.
+
 ## Installing
 
 Depend on a GitHub release tarball of this fork when one exists, otherwise on
@@ -45,7 +51,11 @@ the package for Electron (`electron-rebuild`), which also builds the host.
    `upstream/master`, drop its row here; nothing needs reverting, because the
    upstream merge contains the same commits. If upstream squashed or rebased
    it, resolve conflicts in favor of upstream.
-4. For each PR still open whose branch moved, merge the branch again.
+4. For each PR still open whose branch moved, compare first:
+   `git diff <merged head> <new head> -- src binding.gyp`. Merge only when it
+   differs; for a split stack, merge only its last branch.
+   If upstream stops tracking `dist/` (#17), keep it here: commit tarballs
+   install without compiling TypeScript.
 5. `npm ci`, `npx node-gyp rebuild`, `npm test`. `git status` must stay clean
    after `npm test`, which proves `dist/` matches the sources.
 6. Fast-forward `master` to the result and push. Never force-push `master`.
